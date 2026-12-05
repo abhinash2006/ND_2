@@ -141,6 +141,31 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
     return 'SMP-$namePart-$phonePart-$dobPart';
   }
 
+  // Helper logic for calculating High/Mid/Low Remarks
+  String _getRemark(String parameter, dynamic rawValue) {
+    if (rawValue == null) return '-';
+    double value = double.tryParse(rawValue.toString()) ?? 0.0;
+
+    if (parameter == 'TDS') {
+      if (value > 1000) return 'High';
+      if (value >= 600) return 'Mid';
+      return 'Low';
+    } else if (parameter == 'EC') {
+      if (value > 2500) return 'High';
+      if (value >= 500) return 'Mid';
+      return 'Low';
+    } else if (parameter == 'Salinity') {
+      if (value > 1.0) return 'High';
+      if (value >= 0.5) return 'Mid';
+      return 'Low';
+    } else if (parameter == 'Temperature') {
+      if (value > 35) return 'High';
+      if (value >= 30) return 'Mid';
+      return 'Low';
+    }
+    return '-';
+  }
+
   Future<void> _generatePdf() async {
     if (_capturedImage == null || !_signatureController.isNotEmpty || !_hasName || !_hasPhone || !_hasDob) return;
 
@@ -192,9 +217,8 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
                         pw.Text('Water Quality Testing Laboratory', style: pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
                       ],
                     ),
-                    // Inserted Logo Here
                     pw.Container(
-                      width: 120, // Wider container to fit the horizontal logo properly
+                      width: 120,
                       height: 45,
                       child: pw.Image(logoProvider, fit: pw.BoxFit.contain),
                     ),
@@ -250,29 +274,28 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
                 ),
                 pw.SizedBox(height: 20),
 
-                // 4. Test Results Table with WHO/UNESCO Thresholds
-                pw.Text('Test Results & WHO/UNESCO Standards', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900)),
+                // 4. Test Results Table with Dynamic Logic
+                pw.Text('Test Results & WHO/UNICEF Standards', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900)),
                 pw.SizedBox(height: 10),
                 pw.TableHelper.fromTextArray(
-                  headers: ['Sl.', 'Parameter', 'Observed', 'Desirable', 'Warning', 'High'],
+                  headers: ['Sl.', 'Parameter', 'Observed Value', 'Range (WHO/UNICEF)', 'Remarks'],
                   data: [
-                    ['1', 'TDS (mg/L)', '${widget.lockedData["tds"]}', '0 - 600', '600 - 1000', '> 1000'],
-                    ['2', 'EC (µS/cm)', '${widget.lockedData["ec"]}', '< 500', '500 - 2500', '> 2500'],
-                    ['3', 'Salinity (ppt)', '${widget.lockedData["salinity"]}', '< 0.5', '0.5 - 1.0', '> 1.0'],
-                    ['4', 'Temperature (°C)', '${widget.lockedData["temperature"]}', '20 - 30', '30 - 35', '> 35'],
+                    ['1', 'TDS (mg/L)', '${widget.lockedData["tds"]}', '0 - 600', _getRemark('TDS', widget.lockedData["tds"])],
+                    ['2', 'EC (µS/cm)', '${widget.lockedData["ec"]}', '< 500', _getRemark('EC', widget.lockedData["ec"])],
+                    ['3', 'Salinity (ppt)', '${widget.lockedData["salinity"]}', '< 0.5', _getRemark('Salinity', widget.lockedData["salinity"])],
+                    ['4', 'Temperature (°C)', '${widget.lockedData["temperature"]}', '20 - 30', _getRemark('Temperature', widget.lockedData["temperature"])],
                   ],
                   border: pw.TableBorder.all(color: PdfColors.grey400),
-                  headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 10),
-                  cellStyle: const pw.TextStyle(fontSize: 10),
+                  headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 11),
+                  cellStyle: const pw.TextStyle(fontSize: 11),
                   headerDecoration: const pw.BoxDecoration(color: PdfColors.blue900),
-                  cellHeight: 30,
+                  cellHeight: 32,
                   cellAlignments: {
                     0: pw.Alignment.center,
                     1: pw.Alignment.centerLeft,
                     2: pw.Alignment.center,
                     3: pw.Alignment.center,
                     4: pw.Alignment.center,
-                    5: pw.Alignment.center,
                   },
                 ),
                 pw.Spacer(),

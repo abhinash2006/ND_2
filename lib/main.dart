@@ -74,7 +74,7 @@ class AnalysisScreen extends StatefulWidget {
 }
 
 class _AnalysisScreenState extends State<AnalysisScreen> {
-  final String jetsonUrl = 'http://10.11.9.101:8000/telemetry';
+  final String jetsonUrl = 'http://172.77.0.195:8000/telemetry';
   Map<String, dynamic>? _sensorData;
   bool _isAnalyzing = false;
   String _statusMessage = 'System Ready.\nPlace sensor in water and press Analyze.';
