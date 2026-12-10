@@ -1,30 +1,26 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:neerdrishtiy/main.dart';
+import 'package:neerdrishtiy/models/qc_models.dart';
+import 'package:neerdrishtiy/services/jetson_api_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('App launches to 1-tap Jetson ConnectionScreen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const NeerDrishtiyApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('NeerDrishtiy'), findsOneWidget);
+    expect(find.text('Connect to Jetson'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('JetsonApiService uses default Jetson URL and exposes 3 options', () {
+    final api = JetsonApiService();
+    expect(api.baseUrl, 'http://172.77.0.195:8000');
+    expect(AnalysisOption.values.length, 3);
+    expect(AnalysisOption.ectds.apiKey, 'ectds');
+    expect(AnalysisOption.fluorescence.apiKey, 'fluorescence');
+    expect(AnalysisOption.turbidity.apiKey, 'turbidity');
   });
 }
