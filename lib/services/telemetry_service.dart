@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 
 abstract class TelemetryService {
   Stream<String> get telemetryStream;
@@ -82,22 +83,22 @@ class ZenohTelemetryService implements TelemetryService {
             } catch (e) {
               // If JSON parsing fails (e.g. raw string stream without wrappers),
               // fallback to passing the raw line content
-              print('JSON Parse Error, defaulting to raw string: $e');
+              debugPrint('JSON Parse Error, defaulting to raw string: $e');
               _controller.add(line.substring(6));
             }
           }
         }, onError: (error) {
-          print('Zenoh Stream Error: $error');
+          debugPrint('Zenoh Stream Error: $error');
           _retryConnection();
         }, onDone: () {
           _retryConnection();
         });
       } else {
-         print('Zenoh Connection Failed with status: ${response.statusCode}');
+        debugPrint('Zenoh Connection Failed with status: ${response.statusCode}');
          _retryConnection();
       }
     } catch (e) {
-      print('Zenoh Exception: $e');
+      debugPrint('Zenoh Exception: $e');
       _retryConnection();
     }
   }
