@@ -38,6 +38,23 @@ class JetsonConfig {
   static String ipAddress = '172.77.1.56';
   static String get baseUrl => 'http://$ipAddress:8000';
 }
+class SessionResults {
+  static Map<String, dynamic>? sensorData;
+  static int? microplasticCount;
+  static List<String> greenOriginalUrls = [];
+  static List<String> greenProcessedUrls = [];
+  static List<String> blueOriginalUrls = [];
+  static List<String> blueProcessedUrls = [];
+
+  static void clear() {
+    sensorData = null;
+    microplasticCount = null;
+    greenOriginalUrls = [];
+    greenProcessedUrls = [];
+    blueOriginalUrls = [];
+    blueProcessedUrls = [];
+  }
+}
 
 // ==========================================
 // 1. Connection Screen (Home)
@@ -85,8 +102,32 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
     setState(() => _isConnecting = true);
 
-    // Inside _startJetsonBackend()
     try {
+      // 1. HTTP Health Check - Is the server already running?
+      try {
+        final response = await http
+            .get(Uri.parse('http://$cleanIp:8000/telemetry'))
+            .timeout(const Duration(seconds: 3));
+            
+        if (response.statusCode == 200) {
+          debugPrint('Backend already running on $cleanIp');
+          JetsonConfig.ipAddress = cleanIp;
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Connected to existing Jetson Engine at $cleanIp!'), backgroundColor: Colors.green.shade700),
+          );
+          SessionResults.clear();
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ReportCompletionScreen()),
+          );
+          return;
+        }
+      } catch (e) {
+        debugPrint('Health check failed, proceeding to boot via SSH: $e');
+      }
+
+      // 2. Open SSH Connection to the Jetson using hardcoded credentials
       final socket = await SSHSocket.connect(cleanIp, 22, timeout: const Duration(seconds: 5));
       final client = SSHClient(
         socket,
@@ -94,24 +135,54 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         onPasswordRequest: () => _jetsonPassword,
       );
 
+      // 3. Start the new server in the background, completely detached (setsid -f)
+      // Removed pkill to avoid race conditions. Changed directory to load best.pt correctly.
       const command =
-          "cd /home/vyoka/neer_drishti/integrated_system && (pkill -f '[a]pi_server.py' || true) && setsid -f /home/vyoka/zenoh_env/bin/python3 -u api_server.py > /home/vyoka/api_server.log 2>&1 < /dev/null && sleep 2";
+          "cd /home/vyoka/neer_drishti/integrated_system && setsid -f /home/vyoka/zenoh_env/bin/python3 -u api_server.py > /home/vyoka/api_server.log 2>&1 < /dev/null";
 
       final output = await client.run(command);
-      debugPrint('SSH command output: ${utf8.decode(output)}');
+      debugPrint('SSH boot command output: ${utf8.decode(output)}');
       client.close();
 
       JetsonConfig.ipAddress = cleanIp;
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Jetson AI Engine Started at $cleanIp!'), backgroundColor: Colors.green.shade700),
-      );
+      // 4. Poll for Uvicorn + YOLOv8 + Sensors to finish booting (Up to 20 seconds)
+      bool isBackendReady = false;
+      for (int i = 0; i < 10; i++) {
+        await Future.delayed(const Duration(seconds: 2));
+        if (!mounted) return;
+        
+        try {
+          final pollResponse = await http
+              .get(Uri.parse('http://$cleanIp:8000/telemetry'))
+              .timeout(const Duration(seconds: 2));
+              
+          if (pollResponse.statusCode == 200) {
+            isBackendReady = true;
+            break;
+          }
+        } catch (e) {
+          debugPrint('Polling attempt ${i+1}/10 failed: $e');
+        }
+      }
 
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const ReportCompletionScreen()),
-      );
+      if (!mounted) return;
+
+      if (isBackendReady) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Jetson AI Engine Started at $cleanIp!'), backgroundColor: Colors.green.shade700),
+        );
+        SessionResults.clear();
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ReportCompletionScreen()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Server started, but timed out waiting for it to become ready.'), backgroundColor: Colors.orange),
+        );
+      }
+
     } catch (e, st) {
       debugPrint('SSH startup failed: $e\n$st');
       if (!mounted) return;
@@ -267,30 +338,43 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     setState(() {
       _isAnalyzing = true;
       _statusMessage = widget.selectedMode == 'MICROPLASTIC'
-          ? 'Running YOLO inference... This may take up to 20 seconds.'
-          : 'Fetching data from Jetson...';
+          ? 'Running YOLO inference... This may take up to 30 seconds.'
+          : 'Connecting to ECTDS sensor...';
     });
 
     try {
       if (widget.selectedMode == 'MICROPLASTIC') {
-        // MICROPLASTIC MODE: Calls the heavy YOLO endpoint with a 20s timeout
-        final response = await http.get(Uri.parse(jetsonMicroplasticUrl)).timeout(const Duration(seconds: 20));
+        final response = await http
+            .get(Uri.parse(jetsonMicroplasticUrl))
+            .timeout(const Duration(seconds: 30));
 
-        if (!mounted) return; // FIXED: Stop if user pressed 'Back' while waiting
+        if (!mounted) return;
 
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
+          final count = data['microplastic_count'] ?? data['count'] ?? 0;
+          final greenOrig = List<String>.from(data['green_original'] ?? []);
+          final greenProc = List<String>.from(data['green_processed'] ?? []);
+          final blueOrig = List<String>.from(data['blue_original'] ?? []);
+          final blueProc = List<String>.from(data['blue_processed'] ?? []);
+
+          // Save to shared session so PDF can access it from any screen
+          SessionResults.microplasticCount = count;
+          SessionResults.greenOriginalUrls = greenOrig;
+          SessionResults.greenProcessedUrls = greenProc;
+          SessionResults.blueOriginalUrls = blueOrig;
+          SessionResults.blueProcessedUrls = blueProc;
+
           setState(() {
-            _microplasticCount = data['microplastic_count'] ?? data['count'] ?? 0;
-            _greenOriginalUrls = List<String>.from(data['green_original'] ?? []);
-            _greenProcessedUrls = List<String>.from(data['green_processed'] ?? []);
-            _blueOriginalUrls = List<String>.from(data['blue_original'] ?? []);
-            _blueProcessedUrls = List<String>.from(data['blue_processed'] ?? []);
+            _microplasticCount = count;
+            _greenOriginalUrls = greenOrig;
+            _greenProcessedUrls = greenProc;
+            _blueOriginalUrls = blueOrig;
+            _blueProcessedUrls = blueProc;
 
             _statusMessage = 'Microplastic Analysis Complete!';
             _isAnalyzing = false;
           });
-          // FIXED: Removed _startSensorTimer() so the probe warning doesn't pop up for camera tests
         } else {
           setState(() {
             _statusMessage = 'Error: Jetson returned status ${response.statusCode}';
@@ -298,24 +382,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           });
         }
       } else {
-        // ECTDS or TURBIDITY MODE: Standard fast telemetry endpoint
-        final response = await http.get(Uri.parse(jetsonTelemetryUrl)).timeout(const Duration(seconds: 5));
-
-        if (!mounted) return; // FIXED: Stop if user pressed 'Back' while waiting
-
-        if (response.statusCode == 200) {
-          setState(() {
-            _sensorData = jsonDecode(response.body);
-            _statusMessage = 'Analysis Complete!';
-            _isAnalyzing = false;
-          });
-          _startSensorTimer();
-        } else {
-          setState(() {
-            _statusMessage = 'Error: Jetson returned status ${response.statusCode}';
-            _isAnalyzing = false;
-          });
-        }
+        // ECTDS or TURBIDITY MODE: Start the 20-second live polling session
+        _startSensorTimer();
       }
     } catch (e, st) {
       debugPrint('Analysis request failed: $e\n$st');
@@ -327,29 +395,58 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     }
   }
 
-  // --- TIMER LOGIC ---
+  // --- LIVE POLLING & TIMER LOGIC ---
   void _startSensorTimer() {
     _sensorTimer?.cancel();
+    String? lastError;
+
     setState(() {
       _remainingSeconds = 20;
       _isTimerActive = true;
     });
 
-    _sensorTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    _sensorTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
       if (!mounted) {
         timer.cancel();
         return;
       }
+
       if (_remainingSeconds > 0) {
         setState(() {
           _remainingSeconds--;
         });
+
+        try {
+          final response = await http
+              .get(Uri.parse(jetsonTelemetryUrl))
+              .timeout(const Duration(milliseconds: 1500));
+          if (mounted && response.statusCode == 200) {
+            final decoded = jsonDecode(response.body);
+            SessionResults.sensorData = decoded;
+            setState(() {
+              _sensorData = decoded;
+              _statusMessage = 'Recording Live Data...';
+              _isAnalyzing = false;
+            });
+          } else {
+            lastError = 'HTTP ${response.statusCode}';
+          }
+        } catch (e) {
+          lastError = e.toString();
+          debugPrint('Live polling skipped a beat: $e');
+        }
       } else {
         timer.cancel();
         setState(() {
           _isTimerActive = false;
+          _isAnalyzing = false;
+          _statusMessage = _sensorData != null
+              ? 'Analysis Complete!'
+              : 'Connection Failed: ${lastError ?? "No data received"}';
         });
-        _showRemoveSensorDialog();
+        if (_sensorData != null) {
+          _showRemoveSensorDialog();
+        }
       }
     });
   }
@@ -484,12 +581,19 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Future<void> _generatePdf() async {
-    if (_sensorData == null && _microplasticCount == null) return;
+    if (_sensorData == null &&
+        _microplasticCount == null &&
+        SessionResults.sensorData == null &&
+        SessionResults.microplasticCount == null) {
+      return;
+    }
     setState(() => _isGeneratingPdf = true);
 
     try {
       Position? position = await _getMobileLocation();
-      String mobileGpsString = position != null ? '${position.latitude.toStringAsFixed(4)}°, ${position.longitude.toStringAsFixed(4)}°' : 'Location Unavailable';
+      String mobileGpsString = position != null
+          ? '${position.latitude.toStringAsFixed(4)}°, ${position.longitude.toStringAsFixed(4)}°'
+          : 'Location Unavailable';
       DateTime currentTime = DateTime.now();
 
       final ByteData logoData = await rootBundle.load('assets/images/vyoka_logo.png');
@@ -504,15 +608,32 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
       final String userName = widget.userData.name;
       final String userPhone = widget.userData.phone;
-
       final String sampleId = _generateSampleId(userName, currentTime, position);
 
-      final String safeTds = _sensorData?["tds"]?.toString() ?? "N/A";
-      final String safeEc = _sensorData?["ec"]?.toString() ?? "N/A";
-      final String safeSalinity = _sensorData?["salinity"]?.toString() ?? "N/A";
-      final String safeTemp = _sensorData?["temperature"]?.toString() ?? "N/A";
+      // Only include ECTDS data if the user actually ran ECTDS in this session
+      final Map<String, dynamic>? combinedSensorData = _sensorData ?? SessionResults.sensorData;
 
-      // PAGE 1: USER DETAILS & TABLE
+      final int? combinedMicroplasticCount =
+          _microplasticCount ?? SessionResults.microplasticCount;
+      final List<String> pdfGreenOrig =
+      _greenOriginalUrls.isNotEmpty ? _greenOriginalUrls : SessionResults.greenOriginalUrls;
+      final List<String> pdfGreenProc =
+      _greenProcessedUrls.isNotEmpty ? _greenProcessedUrls : SessionResults.greenProcessedUrls;
+      final List<String> pdfBlueOrig =
+      _blueOriginalUrls.isNotEmpty ? _blueOriginalUrls : SessionResults.blueOriginalUrls;
+      final List<String> pdfBlueProc =
+      _blueProcessedUrls.isNotEmpty ? _blueProcessedUrls : SessionResults.blueProcessedUrls;
+
+      final String safeTds = combinedSensorData?["tds"]?.toString() ?? "N/A";
+      final String safeEc = combinedSensorData?["ec"]?.toString() ?? "N/A";
+      final String safeSalinity = combinedSensorData?["salinity"]?.toString() ?? "N/A";
+      final String safeTemp = combinedSensorData?["temperature"]?.toString() ?? "N/A";
+      final String reportTestMode =
+      (combinedSensorData != null && combinedMicroplasticCount != null)
+          ? 'ECTDS + MICROPLASTIC'
+          : widget.selectedMode;
+
+      // PAGE 1: USER DETAILS & COMBINED TABLE
       pdf.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4,
@@ -562,7 +683,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                             pw.SizedBox(height: 5),
                             _buildPdfDetailRow('GPS Location:', mobileGpsString),
                             pw.SizedBox(height: 5),
-                            _buildPdfDetailRow('Test Mode:', widget.selectedMode),
+                            _buildPdfDetailRow('Test Mode:', reportTestMode),
                           ],
                         ),
                       ),
@@ -573,37 +694,45 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 pw.Text('Test Results & WHO/UNICEF Standards', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900)),
                 pw.SizedBox(height: 10),
 
-                if (widget.selectedMode == 'MICROPLASTIC')
-                  pw.TableHelper.fromTextArray(
-                    headers: ['Sl.', 'Parameter', 'Observed Value', 'Remarks'],
-                    data: [
-                      ['1', 'Microplastic Count', '$_microplasticCount Particles', 'YOLOv8 Fluorescence'],
-                    ],
-                    border: pw.TableBorder.all(color: PdfColors.grey400),
-                    headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 11),
-                    cellStyle: const pw.TextStyle(fontSize: 11),
-                    headerDecoration: const pw.BoxDecoration(color: PdfColors.blue900),
-                    cellHeight: 32,
-                    cellAlignments: {0: pw.Alignment.center, 1: pw.Alignment.centerLeft, 2: pw.Alignment.center, 3: pw.Alignment.center},
-                  )
-                else
-                  pw.TableHelper.fromTextArray(
-                    headers: ['Sl.', 'Parameter', 'Observed Value', 'Range (WHO/UNICEF)', 'Remarks'],
-                    data: [
+                pw.TableHelper.fromTextArray(
+                  headers: ['Sl.', 'Parameter', 'Observed Value', 'Range (WHO/UNICEF)', 'Remarks'],
+                  data: [
+                    if (combinedSensorData != null) ...[
                       ['1', 'TDS (mg/L)', safeTds, '0 - 600', _getRemark('TDS', safeTds)],
                       ['2', 'EC (µS/cm)', safeEc, '< 500', _getRemark('EC', safeEc)],
                       ['3', 'Salinity (ppt)', safeSalinity, '< 0.5', _getRemark('Salinity', safeSalinity)],
                       ['4', 'Temperature (°C)', safeTemp, '20 - 30', _getRemark('Temperature', safeTemp)],
-                      if (widget.selectedMode == 'TURBIDITY')
-                        ['5', 'Turbidity (NTU)', 'Pending Sensor', '< 5', 'Needs Calibration']
                     ],
-                    border: pw.TableBorder.all(color: PdfColors.grey400),
-                    headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 11),
-                    cellStyle: const pw.TextStyle(fontSize: 11),
-                    headerDecoration: const pw.BoxDecoration(color: PdfColors.blue900),
-                    cellHeight: 32,
-                    cellAlignments: {0: pw.Alignment.center, 1: pw.Alignment.centerLeft, 2: pw.Alignment.center, 3: pw.Alignment.center, 4: pw.Alignment.center},
-                  ),
+                    if (combinedMicroplasticCount != null)
+                      [
+                        combinedSensorData != null ? '5' : '1',
+                        'Microplastic Count',
+                        '$combinedMicroplasticCount Particles',
+                        '0',
+                        'YOLOv8 Fluorescence',
+                      ],
+                    if (widget.selectedMode == 'TURBIDITY')
+                      [
+                        '${(combinedSensorData != null ? 4 : 0) + (combinedMicroplasticCount != null ? 1 : 0) + 1}',
+                        'Turbidity (NTU)',
+                        'Pending Sensor',
+                        '< 5',
+                        'Needs Calibration',
+                      ],
+                  ],
+                  border: pw.TableBorder.all(color: PdfColors.grey400),
+                  headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 11),
+                  cellStyle: const pw.TextStyle(fontSize: 11),
+                  headerDecoration: const pw.BoxDecoration(color: PdfColors.blue900),
+                  cellHeight: 32,
+                  cellAlignments: {
+                    0: pw.Alignment.center,
+                    1: pw.Alignment.centerLeft,
+                    2: pw.Alignment.center,
+                    3: pw.Alignment.center,
+                    4: pw.Alignment.center,
+                  },
+                ),
 
                 pw.Spacer(),
                 pw.Row(
@@ -627,51 +756,55 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         ),
       );
 
-      // MULTI-PAGE: FETCH IMAGES AND ADD MICROPLASTIC GALLERY
-      if (widget.selectedMode == 'MICROPLASTIC') {
+      // MULTI-PAGE: ATTACH MICROPLASTIC GALLERY WHENEVER IMAGES EXIST
+      if (pdfGreenOrig.isNotEmpty || pdfBlueOrig.isNotEmpty) {
         List<pw.MemoryImage?> greenOrigImgs = [];
         List<pw.MemoryImage?> greenProcImgs = [];
         List<pw.MemoryImage?> blueOrigImgs = [];
         List<pw.MemoryImage?> blueProcImgs = [];
 
-        // Sequentially fetch all images.
-        for (var url in _greenOriginalUrls) greenOrigImgs.add(await _fetchPdfImage(url));
-        for (var url in _greenProcessedUrls) greenProcImgs.add(await _fetchPdfImage(url));
-        for (var url in _blueOriginalUrls) blueOrigImgs.add(await _fetchPdfImage(url));
-        for (var url in _blueProcessedUrls) blueProcImgs.add(await _fetchPdfImage(url));
+        for (var url in pdfGreenOrig) {
+          greenOrigImgs.add(await _fetchPdfImage(url));
+        }
+        for (var url in pdfGreenProc) {
+          greenProcImgs.add(await _fetchPdfImage(url));
+        }
+        for (var url in pdfBlueOrig) {
+          blueOrigImgs.add(await _fetchPdfImage(url));
+        }
+        for (var url in pdfBlueProc) {
+          blueProcImgs.add(await _fetchPdfImage(url));
+        }
 
         pdf.addPage(
-            pw.MultiPage(
-                pageFormat: PdfPageFormat.a4,
-                margin: const pw.EdgeInsets.all(32),
-                build: (pw.Context context) {
-                  return [
-                    pw.Header(level: 1, child: pw.Text("Microplastic Image Gallery", style: pw.TextStyle(color: PdfColors.blue900))),
-                    pw.SizedBox(height: 10),
-                    pw.Text("Green LED (Burst 1-3)", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
-                    pw.SizedBox(height: 10),
-                    for (int i = 0; i < greenOrigImgs.length; i++)
-                      _buildPdfImagePairRow('Burst ${i+1}', greenOrigImgs[i], i < greenProcImgs.length ? greenProcImgs[i] : null),
+          pw.MultiPage(
+            pageFormat: PdfPageFormat.a4,
+            margin: const pw.EdgeInsets.all(32),
+            build: (pw.Context context) {
+              return [
+                pw.Header(level: 1, child: pw.Text("Microplastic Image Gallery", style: pw.TextStyle(color: PdfColors.blue900))),
+                pw.SizedBox(height: 10),
+                pw.Text("Green LED (Burst 1-3)", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                pw.SizedBox(height: 10),
+                for (int i = 0; i < greenOrigImgs.length; i++)
+                  _buildPdfImagePairRow('Burst ${i + 1}', greenOrigImgs[i], i < greenProcImgs.length ? greenProcImgs[i] : null),
 
-                    pw.SizedBox(height: 20),
-                    pw.Text("Blue LED (Burst 1-3)", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
-                    pw.SizedBox(height: 10),
-                    for (int i = 0; i < blueOrigImgs.length; i++)
-                      _buildPdfImagePairRow('Burst ${i+1}', blueOrigImgs[i], i < blueProcImgs.length ? blueProcImgs[i] : null),
-                  ];
-                }
-            )
+                pw.SizedBox(height: 20),
+                pw.Text("Blue LED (Burst 1-3)", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                pw.SizedBox(height: 10),
+                for (int i = 0; i < blueOrigImgs.length; i++)
+                  _buildPdfImagePairRow('Burst ${i + 1}', blueOrigImgs[i], i < blueProcImgs.length ? blueProcImgs[i] : null),
+              ];
+            },
+          ),
         );
       }
 
       final Uint8List pdfBytes = await pdf.save();
 
-      // Start the upload in the background
       sendPdfToJetson(pdfBytes, '$sampleId.pdf');
 
-      // Immediately show the print preview to the user
       await Printing.layoutPdf(onLayout: (PdfPageFormat format) async => pdfBytes);
-
     } finally {
       if (mounted) {
         setState(() => _isGeneratingPdf = false);
@@ -750,6 +883,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   @override
   Widget build(BuildContext context) {
     final bool hasData = _sensorData != null || _microplasticCount != null;
+    final Map<String, dynamic>? gpsData = _sensorData ?? SessionResults.sensorData;
 
     return Scaffold(
       appBar: AppBar(title: Text('Analysis: ${widget.selectedMode}'), backgroundColor: const Color(0xFF0D47A1), foregroundColor: Colors.white),
@@ -813,7 +947,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _buildSectionHeader('GPS Status'),
-                  _buildMetricCard(Icons.gps_fixed, 'Location', _sensorData != null ? '${_sensorData!["latitude"]}° N, ${_sensorData!["longitude"]}° E' : 'GPS coordinates not found in mode payload'),
+                  _buildMetricCard(
+                    Icons.gps_fixed,
+                    'Location',
+                    gpsData != null
+                        ? '${gpsData["latitude"]}° N, ${gpsData["longitude"]}° E'
+                        : 'Not available',
+                  ),
 
                   const SizedBox(height: 20),
 
@@ -838,7 +978,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     _buildSectionHeader('Water Quality (ECTDS10)'),
                     _buildMetricCard(Icons.grain, 'TDS', '${_sensorData!["tds"]} ppm'),
                     _buildMetricCard(Icons.bolt, 'Electrical Conductivity (EC)', '${_sensorData!["ec"]} µS/cm'),
-                    _buildMetricCard(Icons.water, 'Salinity', '${_sensorData!["salinity"]} mg/L'),
+                    _buildMetricCard(Icons.water, 'Salinity', '${_sensorData!["salinity"]} ppt'),
                     _buildMetricCard(Icons.thermostat, 'Temperature', '${_sensorData!["temperature"]} °C'),
 
                     if (widget.selectedMode == 'TURBIDITY') ...[
