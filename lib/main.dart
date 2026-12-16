@@ -8,7 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
-import 'package:dartssh2/dartssh2.dart'; // <--- NEW IMPORT
+import 'package:dartssh2/dartssh2.dart';
 import 'package:http_parser/http_parser.dart';
 
 import 'ui/report_completion.dart';
@@ -38,6 +38,7 @@ class JetsonConfig {
   static String ipAddress = '172.77.1.56';
   static String get baseUrl => 'http://$ipAddress:8000';
 }
+
 class SessionResults {
   static Map<String, dynamic>? sensorData;
   static int? microplasticCount;
@@ -72,7 +73,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
   // HARDCODED CREDENTIALS (Private to codebase)
   final String _jetsonUsername = 'vyoka';
-  final String _jetsonPassword = 'vyoka'; // <--- ENTER YOUR JETSON PASSWORD HERE
+  final String _jetsonPassword = 'vyoka';
 
   @override
   void initState() {
@@ -87,7 +88,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 
   String _sanitizeIp(String rawInput) {
-    return rawInput.trim().replaceAll(RegExp(r'^https?://'), '').replaceAll(RegExp(r':\d+.*$'), '').replaceAll('/', '');
+    return rawInput
+        .trim()
+        .replaceAll(RegExp(r'^https?://'), '')
+        .replaceAll(RegExp(r':\d+.*$'), '')
+        .replaceAll('/', '');
   }
 
   Future<void> _startJetsonBackend() async {
@@ -95,7 +100,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
     if (cleanIp.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid Jetson IP address'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('Please enter a valid Jetson IP address'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
@@ -108,13 +116,16 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         final response = await http
             .get(Uri.parse('http://$cleanIp:8000/telemetry'))
             .timeout(const Duration(seconds: 3));
-            
+
         if (response.statusCode == 200) {
           debugPrint('Backend already running on $cleanIp');
           JetsonConfig.ipAddress = cleanIp;
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Connected to existing Jetson Engine at $cleanIp!'), backgroundColor: Colors.green.shade700),
+            SnackBar(
+              content: Text('Connected to existing Jetson Engine at $cleanIp!'),
+              backgroundColor: Colors.green.shade700,
+            ),
           );
           SessionResults.clear();
           Navigator.push(
@@ -151,18 +162,18 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       for (int i = 0; i < 10; i++) {
         await Future.delayed(const Duration(seconds: 2));
         if (!mounted) return;
-        
+
         try {
           final pollResponse = await http
               .get(Uri.parse('http://$cleanIp:8000/telemetry'))
               .timeout(const Duration(seconds: 2));
-              
+
           if (pollResponse.statusCode == 200) {
             isBackendReady = true;
             break;
           }
         } catch (e) {
-          debugPrint('Polling attempt ${i+1}/10 failed: $e');
+          debugPrint('Polling attempt ${i + 1}/10 failed: $e');
         }
       }
 
@@ -170,7 +181,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
       if (isBackendReady) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Jetson AI Engine Started at $cleanIp!'), backgroundColor: Colors.green.shade700),
+          SnackBar(
+            content: Text('Jetson AI Engine Started at $cleanIp!'),
+            backgroundColor: Colors.green.shade700,
+          ),
         );
         SessionResults.clear();
         Navigator.push(
@@ -179,10 +193,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Server started, but timed out waiting for it to become ready.'), backgroundColor: Colors.orange),
+          const SnackBar(
+            content: Text('Server started, but timed out waiting for it to become ready.'),
+            backgroundColor: Colors.orange,
+          ),
         );
       }
-
     } catch (e, st) {
       debugPrint('SSH startup failed: $e\n$st');
       if (!mounted) return;
@@ -214,22 +230,31 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               children: [
                 const Icon(Icons.water_drop, size: 100, color: Colors.blue),
                 const SizedBox(height: 20),
-                const Text('NeerDrishtiy', style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
-                const Text('IoT Edge Water Quality System', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF1565C0))),
+                const Text(
+                  'NeerDrishtiy',
+                  style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1)),
+                ),
+                const Text(
+                  'IoT Edge Water Quality System',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF1565C0)),
+                ),
                 const SizedBox(height: 40),
-
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: [BoxShadow(color: Colors.blue.withAlpha(30), blurRadius: 10, offset: const Offset(0, 4))],
+                    boxShadow: [
+                      BoxShadow(color: Colors.blue.withAlpha(30), blurRadius: 10, offset: const Offset(0, 4)),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // IP Address Field (Password field is completely removed)
-                      const Text('Jetson Edge IP Address', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+                      const Text(
+                        'Jetson Edge IP Address',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1)),
+                      ),
                       const SizedBox(height: 8),
                       TextField(
                         controller: _ipController,
@@ -237,23 +262,31 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                         decoration: InputDecoration(
                           hintText: 'e.g., 172.77.1.56',
                           prefixIcon: const Icon(Icons.router, color: Color(0xFF1565C0)),
-                          filled: true, fillColor: Colors.grey.shade50,
+                          filled: true,
+                          fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 30),
                 ElevatedButton.icon(
                   onPressed: _isConnecting ? null : _startJetsonBackend,
                   icon: _isConnecting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                  )
                       : const Icon(Icons.power_settings_new),
-                  label: Text(_isConnecting ? 'Booting AI Engine...' : 'Start Jetson Backend', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  label: Text(
+                    _isConnecting ? 'Booting AI Engine...' : 'Start Jetson Backend',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1565C0), foregroundColor: Colors.white,
+                    backgroundColor: const Color(0xFF1565C0),
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                   ),
@@ -266,6 +299,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     );
   }
 }
+
 // ==========================================
 // 2. On-Demand Analysis Screen (With PDF Logic & Timer)
 // ==========================================
@@ -276,8 +310,9 @@ class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({
     super.key,
     required this.userData,
-    required this.selectedMode
+    required this.selectedMode,
   });
+
   @override
   State<AnalysisScreen> createState() => _AnalysisScreenState();
 }
@@ -382,7 +417,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           });
         }
       } else {
-        // ECTDS or TURBIDITY MODE: Start the 20-second live polling session
+        // ECTDS MODE: Start the 20-second live polling session
         _startSensorTimer();
       }
     } catch (e, st) {
@@ -543,40 +578,40 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   // FIXED: Using fixed-width containers to prevent PDF crashing
   pw.Widget _buildPdfImagePairRow(String title, pw.MemoryImage? img1, pw.MemoryImage? img2) {
     return pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Text(title, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
-          pw.SizedBox(height: 5),
-          pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceEvenly,
-              children: [
-                if (img1 != null)
-                  pw.Container(
-                      width: 220,
-                      child: pw.Column(
-                          children: [
-                            pw.Text("Original", style: const pw.TextStyle(fontSize: 10)),
-                            pw.SizedBox(height: 4),
-                            pw.Container(height: 150, child: pw.Image(img1, fit: pw.BoxFit.contain))
-                          ]
-                      )
-                  ),
-                pw.SizedBox(width: 10),
-                if (img2 != null)
-                  pw.Container(
-                      width: 220,
-                      child: pw.Column(
-                          children: [
-                            pw.Text("Detected", style: const pw.TextStyle(fontSize: 10)),
-                            pw.SizedBox(height: 4),
-                            pw.Container(height: 150, child: pw.Image(img2, fit: pw.BoxFit.contain))
-                          ]
-                      )
-                  ),
-              ]
-          ),
-          pw.SizedBox(height: 15),
-        ]
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(title, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+        pw.SizedBox(height: 5),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceEvenly,
+          children: [
+            if (img1 != null)
+              pw.Container(
+                width: 220,
+                child: pw.Column(
+                  children: [
+                    pw.Text("Original", style: const pw.TextStyle(fontSize: 10)),
+                    pw.SizedBox(height: 4),
+                    pw.Container(height: 150, child: pw.Image(img1, fit: pw.BoxFit.contain)),
+                  ],
+                ),
+              ),
+            pw.SizedBox(width: 10),
+            if (img2 != null)
+              pw.Container(
+                width: 220,
+                child: pw.Column(
+                  children: [
+                    pw.Text("Detected", style: const pw.TextStyle(fontSize: 10)),
+                    pw.SizedBox(height: 4),
+                    pw.Container(height: 150, child: pw.Image(img2, fit: pw.BoxFit.contain)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        pw.SizedBox(height: 15),
+      ],
     );
   }
 
@@ -649,8 +684,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Text('Vyoka Labs Private Limited', style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900)),
-                        pw.Text('Water Quality Testing Laboratory', style: pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+                        pw.Text(
+                          'Vyoka Labs Private Limited',
+                          style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900),
+                        ),
+                        pw.Text(
+                          'Water Quality Testing Laboratory',
+                          style: pw.TextStyle(fontSize: 12, color: PdfColors.grey700),
+                        ),
                       ],
                     ),
                     pw.Container(width: 120, height: 45, child: pw.Image(logoProvider, fit: pw.BoxFit.contain)),
@@ -659,21 +700,41 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 pw.SizedBox(height: 10),
                 pw.Divider(thickness: 2, color: PdfColors.blue900),
                 pw.SizedBox(height: 10),
-                pw.Center(child: pw.Text('WATER QUALITY TEST REPORT', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, decoration: pw.TextDecoration.underline))),
+                pw.Center(
+                  child: pw.Text(
+                    'WATER QUALITY TEST REPORT',
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      decoration: pw.TextDecoration.underline,
+                    ),
+                  ),
+                ),
                 pw.SizedBox(height: 20),
                 pw.Container(
                   padding: const pw.EdgeInsets.all(15),
-                  decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400, width: 1), color: PdfColors.grey50),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                    color: PdfColors.grey50,
+                  ),
                   child: pw.Row(
                     crossAxisAlignment: pw.CrossAxisAlignment.center,
                     children: [
-                      pw.Container(height: 100, width: 80, decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey600, width: 1)), child: pw.Image(imageProvider, fit: pw.BoxFit.cover)),
+                      pw.Container(
+                        height: 100,
+                        width: 80,
+                        decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey600, width: 1)),
+                        child: pw.Image(imageProvider, fit: pw.BoxFit.cover),
+                      ),
                       pw.SizedBox(width: 20),
                       pw.Expanded(
                         child: pw.Column(
                           crossAxisAlignment: pw.CrossAxisAlignment.start,
                           children: [
-                            pw.Text('User Information', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900)),
+                            pw.Text(
+                              'User Information',
+                              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900),
+                            ),
                             pw.SizedBox(height: 10),
                             _buildPdfDetailRow('Sample ID:', sampleId, isBoldValue: true),
                             pw.SizedBox(height: 5),
@@ -691,9 +752,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ),
                 ),
                 pw.SizedBox(height: 20),
-                pw.Text('Test Results & WHO/UNICEF Standards', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900)),
+                pw.Text(
+                  'Test Results & WHO/UNICEF Standards',
+                  style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900),
+                ),
                 pw.SizedBox(height: 10),
-
                 pw.TableHelper.fromTextArray(
                   headers: ['Sl.', 'Parameter', 'Observed Value', 'Range (WHO/UNICEF)', 'Remarks'],
                   data: [
@@ -711,14 +774,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         '0',
                         'YOLOv8 Fluorescence',
                       ],
-                    if (widget.selectedMode == 'TURBIDITY')
-                      [
-                        '${(combinedSensorData != null ? 4 : 0) + (combinedMicroplasticCount != null ? 1 : 0) + 1}',
-                        'Turbidity (NTU)',
-                        'Pending Sensor',
-                        '< 5',
-                        'Needs Calibration',
-                      ],
                   ],
                   border: pw.TableBorder.all(color: PdfColors.grey400),
                   headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 11),
@@ -733,7 +788,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     4: pw.Alignment.center,
                   },
                 ),
-
                 pw.Spacer(),
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.end,
@@ -782,18 +836,28 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             margin: const pw.EdgeInsets.all(32),
             build: (pw.Context context) {
               return [
-                pw.Header(level: 1, child: pw.Text("Microplastic Image Gallery", style: pw.TextStyle(color: PdfColors.blue900))),
+                pw.Header(
+                  level: 1,
+                  child: pw.Text("Microplastic Image Gallery", style: pw.TextStyle(color: PdfColors.blue900)),
+                ),
                 pw.SizedBox(height: 10),
                 pw.Text("Green LED (Burst 1-3)", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 10),
                 for (int i = 0; i < greenOrigImgs.length; i++)
-                  _buildPdfImagePairRow('Burst ${i + 1}', greenOrigImgs[i], i < greenProcImgs.length ? greenProcImgs[i] : null),
-
+                  _buildPdfImagePairRow(
+                    'Burst ${i + 1}',
+                    greenOrigImgs[i],
+                    i < greenProcImgs.length ? greenProcImgs[i] : null,
+                  ),
                 pw.SizedBox(height: 20),
                 pw.Text("Blue LED (Burst 1-3)", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 10),
                 for (int i = 0; i < blueOrigImgs.length; i++)
-                  _buildPdfImagePairRow('Burst ${i + 1}', blueOrigImgs[i], i < blueProcImgs.length ? blueProcImgs[i] : null),
+                  _buildPdfImagePairRow(
+                    'Burst ${i + 1}',
+                    blueOrigImgs[i],
+                    i < blueProcImgs.length ? blueProcImgs[i] : null,
+                  ),
               ];
             },
           ),
@@ -818,7 +882,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       children: [
         pw.SizedBox(width: 90, child: pw.Text(label, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11))),
         pw.Expanded(
-          child: pw.Text(value, style: pw.TextStyle(fontSize: 11, fontWeight: isBoldValue ? pw.FontWeight.bold : pw.FontWeight.normal, color: isBoldValue ? PdfColors.blue900 : PdfColors.black)),
+          child: pw.Text(
+            value,
+            style: pw.TextStyle(
+              fontSize: 11,
+              fontWeight: isBoldValue ? pw.FontWeight.bold : pw.FontWeight.normal,
+              color: isBoldValue ? PdfColors.blue900 : PdfColors.black,
+            ),
+          ),
         ),
       ],
     );
@@ -835,43 +906,45 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         Row(
           children: [
             Expanded(
-                child: Column(
-                    children: [
-                      const Text("Original", style: TextStyle(fontSize: 12)),
-                      const SizedBox(height: 4),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          originalUrl,
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
-                          },
-                          errorBuilder: (_, __, ___) => const SizedBox(height: 100, child: Center(child: Icon(Icons.broken_image, color: Colors.grey))),
-                        ),
-                      ),
-                    ]
-                )
+              child: Column(
+                children: [
+                  const Text("Original", style: TextStyle(fontSize: 12)),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      originalUrl,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
+                      },
+                      errorBuilder: (_, __, ___) =>
+                      const SizedBox(height: 100, child: Center(child: Icon(Icons.broken_image, color: Colors.grey))),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
-                child: Column(
-                    children: [
-                      const Text("Detected", style: TextStyle(fontSize: 12)),
-                      const SizedBox(height: 4),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          processedUrl,
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
-                          },
-                          errorBuilder: (_, __, ___) => const SizedBox(height: 100, child: Center(child: Icon(Icons.broken_image, color: Colors.grey))),
-                        ),
-                      ),
-                    ]
-                )
+              child: Column(
+                children: [
+                  const Text("Detected", style: TextStyle(fontSize: 12)),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      processedUrl,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
+                      },
+                      errorBuilder: (_, __, ___) =>
+                      const SizedBox(height: 100, child: Center(child: Icon(Icons.broken_image, color: Colors.grey))),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -886,7 +959,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final Map<String, dynamic>? gpsData = _sensorData ?? SessionResults.sensorData;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Analysis: ${widget.selectedMode}'), backgroundColor: const Color(0xFF0D47A1), foregroundColor: Colors.white),
+      appBar: AppBar(
+        title: Text('Analysis: ${widget.selectedMode}'),
+        backgroundColor: const Color(0xFF0D47A1),
+        foregroundColor: Colors.white,
+      ),
       body: Container(
         color: Colors.grey.shade100,
         width: double.infinity,
@@ -896,9 +973,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               width: double.infinity,
               color: !hasData ? Colors.orange.shade700 : Colors.green,
               padding: const EdgeInsets.all(12),
-              child: Text(_statusMessage, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+              child: Text(
+                _statusMessage,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
             ),
-
             if (_isTimerActive)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -917,10 +997,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                           children: [
                             Icon(Icons.timer, color: Color(0xFF0D47A1)),
                             SizedBox(width: 8),
-                            Text("Sampling...", style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0D47A1), fontSize: 16)),
+                            Text(
+                              "Sampling...",
+                              style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0D47A1), fontSize: 16),
+                            ),
                           ],
                         ),
-                        Text("$_remainingSeconds Seconds Remaining", style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0D47A1), fontSize: 16)),
+                        Text(
+                          "$_remainingSeconds Seconds Remaining",
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0D47A1), fontSize: 16),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -936,13 +1022,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ],
                 ),
               ),
-
             Expanded(
               child: !hasData
                   ? Center(
-                  child: _isAnalyzing
-                      ? const CircularProgressIndicator()
-                      : const Icon(Icons.biotech, size: 100, color: Colors.grey))
+                child: _isAnalyzing
+                    ? const CircularProgressIndicator()
+                    : const Icon(Icons.biotech, size: 100, color: Colors.grey),
+              )
                   : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -954,20 +1040,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         ? '${gpsData["latitude"]}° N, ${gpsData["longitude"]}° E'
                         : 'Not available',
                   ),
-
                   const SizedBox(height: 20),
-
                   if (widget.selectedMode == 'MICROPLASTIC') ...[
                     _buildSectionHeader('Microplastic Analysis (YOLOv8)'),
                     _buildMetricCard(Icons.bubble_chart, 'Particles Detected', '$_microplasticCount'),
                     const SizedBox(height: 20),
-
                     if (_greenOriginalUrls.isNotEmpty) ...[
                       _buildSectionHeader('Green LED (Burst 1-3)'),
                       for (int i = 0; i < _greenOriginalUrls.length; i++)
                         if (i < _greenProcessedUrls.length)
                           _buildImagePairRow('Pair ${i + 1}', _greenOriginalUrls[i], _greenProcessedUrls[i]),
-
                       const SizedBox(height: 10),
                       _buildSectionHeader('Blue LED (Burst 1-3)'),
                       for (int i = 0; i < _blueOriginalUrls.length; i++)
@@ -980,12 +1062,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     _buildMetricCard(Icons.bolt, 'Electrical Conductivity (EC)', '${_sensorData!["ec"]} µS/cm'),
                     _buildMetricCard(Icons.water, 'Salinity', '${_sensorData!["salinity"]} ppt'),
                     _buildMetricCard(Icons.thermostat, 'Temperature', '${_sensorData!["temperature"]} °C'),
-
-                    if (widget.selectedMode == 'TURBIDITY') ...[
-                      const SizedBox(height: 20),
-                      _buildSectionHeader('Turbidity Sensor'),
-                      _buildMetricCard(Icons.waves, 'Turbidity', 'Sensor Calibrating...'),
-                    ]
                   ]
                 ],
               ),
@@ -997,16 +1073,34 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ? ElevatedButton.icon(
                 onPressed: _isAnalyzing ? null : _runAnalysis,
                 icon: const Icon(Icons.analytics),
-                label: Text(_isAnalyzing ? 'Analyzing...' : 'Analyze Water Sample', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1565C0), foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 60)),
+                label: Text(
+                  _isAnalyzing ? 'Analyzing...' : 'Analyze Water Sample',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1565C0),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 60),
+                ),
               )
                   : ElevatedButton.icon(
                 onPressed: _isGeneratingPdf ? null : _generatePdf,
                 icon: _isGeneratingPdf
-                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                )
                     : const Icon(Icons.picture_as_pdf),
-                label: Text(_isGeneratingPdf ? 'Generating PDF...' : '1-Click Generate PDF', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 60)),
+                label: Text(
+                  _isGeneratingPdf ? 'Generating PDF...' : '1-Click Generate PDF',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green.shade700,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 60),
+                ),
               ),
             )
           ],
@@ -1016,14 +1110,22 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Widget _buildSectionHeader(String title) {
-    return Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+    );
   }
 
   Widget _buildMetricCard(IconData icon, String title, String value) {
     return Card(
-      elevation: 2, margin: const EdgeInsets.symmetric(vertical: 6),
+      elevation: 2,
+      margin: const EdgeInsets.symmetric(vertical: 6),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(leading: Icon(icon, color: Colors.blue.shade700, size: 30), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)), trailing: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+      child: ListTile(
+        leading: Icon(icon, color: Colors.blue.shade700, size: 30),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+        trailing: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      ),
     );
   }
 }
