@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:signature/signature.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'mode_selection.dart';
 
-import '../main.dart';
+import 'app_background.dart';
+import 'mode_selection.dart';
 
 class UserReportData {
   final String name;
@@ -85,16 +85,15 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
         imageQuality: 80,
       );
 
-      if (photo == null) return; // User canceled the camera
+      if (photo == null) return;
 
       setState(() {
         _isAnalyzingImage = true;
         _faceStatus = "Analyzing face...";
-        _capturedImage = null; // Clear previous image while analyzing
+        _capturedImage = null;
       });
 
       if (kIsWeb) {
-        // Web bypass: Accept immediately since ML Kit doesn't run in browser
         setState(() {
           _capturedImage = photo;
           _faceStatus = "Web Mode: Photo accepted.";
@@ -103,7 +102,6 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
         return;
       }
 
-      // Mobile: Analyze the static file
       final inputImage = InputImage.fromFilePath(photo.path);
       final List<Face> faces = await _faceDetector!.processImage(inputImage);
 
@@ -131,7 +129,6 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
           _capturedImage = photo;
         }
       });
-
     } catch (e) {
       setState(() {
         _isAnalyzingImage = false;
@@ -154,9 +151,12 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
     final bool isReadyToSubmit = _capturedImage != null && _hasSignature && _hasName && _hasPhone && !_isProcessing;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('User Details', style: TextStyle(fontWeight: FontWeight.bold)), backgroundColor: const Color(0xFF0D47A1), foregroundColor: Colors.white),
-      body: Container(
-        color: Colors.grey.shade100,
+      appBar: AppBar(
+        title: const Text('User Details', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: const Color(0xFF0D47A1),
+        foregroundColor: Colors.white,
+      ),
+      body: AppBackground(
         child: Column(
           children: [
             Expanded(
@@ -165,11 +165,20 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('1. User Information', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+                    const Text(
+                      '1. User Information',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1)),
+                    ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _nameController,
-                      decoration: InputDecoration(labelText: 'Full Name', prefixIcon: const Icon(Icons.person, color: Color(0xFF0D47A1)), filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
+                      decoration: InputDecoration(
+                        labelText: 'Full Name',
+                        prefixIcon: const Icon(Icons.person, color: Color(0xFF0D47A1)),
+                        filled: true,
+                        fillColor: Colors.white.withAlpha(242),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+                      ),
                     ),
                     const SizedBox(height: 15),
                     TextField(
@@ -177,11 +186,20 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
                       keyboardType: TextInputType.phone,
                       maxLength: 10,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(labelText: 'Mobile Number', prefixIcon: const Icon(Icons.phone, color: Color(0xFF0D47A1)), counterText: "", filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
+                      decoration: InputDecoration(
+                        labelText: 'Mobile Number',
+                        prefixIcon: const Icon(Icons.phone, color: Color(0xFF0D47A1)),
+                        counterText: "",
+                        filled: true,
+                        fillColor: Colors.white.withAlpha(242),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+                      ),
                     ),
                     const SizedBox(height: 30),
-
-                    const Text('2. Liveness Check (Face & Eyes)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+                    const Text(
+                      '2. Liveness Check (Face & Eyes)',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1)),
+                    ),
                     const SizedBox(height: 15),
                     Center(
                       child: Column(
@@ -190,7 +208,7 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
                             height: 250,
                             width: 250,
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: Colors.white.withAlpha(242),
                               borderRadius: BorderRadius.circular(15),
                               border: Border.all(color: Colors.grey.shade400, width: 2),
                             ),
@@ -199,46 +217,60 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
                               child: _isAnalyzingImage
                                   ? const Center(child: CircularProgressIndicator())
                                   : (_capturedImage != null
-                                  ? (kIsWeb ? Image.network(_capturedImage!.path, fit: BoxFit.cover) : Image.file(File(_capturedImage!.path), fit: BoxFit.cover))
+                                  ? (kIsWeb
+                                  ? Image.network(_capturedImage!.path, fit: BoxFit.cover)
+                                  : Image.file(File(_capturedImage!.path), fit: BoxFit.cover))
                                   : const Icon(Icons.face, size: 100, color: Colors.grey)),
                             ),
                           ),
                           const SizedBox(height: 15),
                           Text(
-                              _faceStatus,
-                              style: TextStyle(
-                                  color: _capturedImage != null ? Colors.green.shade700 : Colors.red.shade700,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16
-                              )
+                            _faceStatus,
+                            style: TextStyle(
+                              color: _capturedImage != null ? Colors.green.shade700 : Colors.red.shade700,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
                           const SizedBox(height: 15),
                           ElevatedButton.icon(
                             onPressed: _isAnalyzingImage ? null : _takeAndAnalyzePicture,
                             icon: const Icon(Icons.camera_alt),
-                            label: Text(_capturedImage == null ? 'Open Camera & Verify' : 'Retake Photo', style: const TextStyle(fontSize: 16)),
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0D47A1),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 25),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))
+                            label: Text(
+                              _capturedImage == null ? 'Open Camera & Verify' : 'Retake Photo',
+                              style: const TextStyle(fontSize: 16),
                             ),
-                          )
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0D47A1),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 25),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 30),
-
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('3. Digital Signature', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
-                        TextButton(onPressed: () => _signatureController.clear(), child: const Text('Clear', style: TextStyle(color: Colors.red))),
+                        const Text(
+                          '3. Digital Signature',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0D47A1)),
+                        ),
+                        TextButton(
+                          onPressed: () => _signatureController.clear(),
+                          child: const Text('Clear', style: TextStyle(color: Colors.red)),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 10),
                     Container(
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.grey.shade400, width: 2)),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withAlpha(242),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: Colors.grey.shade400, width: 2),
+                      ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(13),
                         child: Signature(controller: _signatureController, height: 200, backgroundColor: Colors.white),
@@ -250,39 +282,59 @@ class _ReportCompletionScreenState extends State<ReportCompletionScreen> {
             ),
             Container(
               padding: const EdgeInsets.all(20),
-              color: Colors.white,
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: isReadyToSubmit ? () async {
-                    setState(() => _isProcessing = true);
-                    final signatureBytes = await _signatureController.toPngBytes();
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(235),
+                border: Border(top: BorderSide(color: Colors.blue.shade100, width: 1)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: isReadyToSubmit
+                        ? () async {
+                      setState(() => _isProcessing = true);
+                      final signatureBytes = await _signatureController.toPngBytes();
 
-                    final userData = UserReportData(
-                      name: _nameController.text.trim(),
-                      phone: _phoneController.text.trim(),
-                      capturedImage: _capturedImage!,
-                      signatureBytes: signatureBytes!,
-                    );
-                    setState(() => _isProcessing = false);
+                      final userData = UserReportData(
+                        name: _nameController.text.trim(),
+                        phone: _phoneController.text.trim(),
+                        capturedImage: _capturedImage!,
+                        signatureBytes: signatureBytes!,
+                      );
+                      setState(() => _isProcessing = false);
 
-                    if (!context.mounted) return;
+                      if (!context.mounted) return;
 
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => ModeSelectionScreen(userData: userData)));
-                  } : null,
-                  icon: _isProcessing ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.arrow_forward),
-                  label: Text(_isProcessing ? 'Processing...' : 'Proceed to Sensor Data', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isReadyToSubmit ? const Color(0xFF1565C0) : Colors.grey.shade400,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey.shade300,
-                    disabledForegroundColor: Colors.grey.shade600,
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => ModeSelectionScreen(userData: userData)),
+                      );
+                    }
+                        : null,
+                    icon: _isProcessing
+                        ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                    )
+                        : const Icon(Icons.arrow_forward),
+                    label: Text(
+                      _isProcessing ? 'Processing...' : 'Proceed to Sensor Data',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isReadyToSubmit ? const Color(0xFF1565C0) : Colors.grey.shade400,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.grey.shade300,
+                      disabledForegroundColor: Colors.grey.shade600,
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    ),
                   ),
                 ),
               ),
-            )
+            ),
           ],
         ),
       ),

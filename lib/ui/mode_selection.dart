@@ -261,10 +261,65 @@ class ModeSelectionScreen extends StatelessWidget {
 }
 
 // ==========================================
-// Destination Screens (Ready for Content)
+// Team Member Model & Team Details Screen
 // ==========================================
+class TeamMember {
+  final String name;
+  final String role;
+  final String imagePath;
+
+  const TeamMember({
+    required this.name,
+    required this.role,
+    required this.imagePath,
+  });
+}
+
 class TeamDetailsScreen extends StatelessWidget {
   const TeamDetailsScreen({super.key});
+
+  static const List<TeamMember> _members = [
+    TeamMember(
+      name: 'Kumari Manshi',
+      role: 'Documentation & Compliance Officer',
+      imagePath: 'assets/team/member_01.jpeg',
+    ),
+    TeamMember(
+      name: 'Sailoja Panda',
+      role: 'Head of Research',
+      imagePath: 'assets/team/member_02.jpeg',
+    ),
+    TeamMember(
+      name: 'Asha Rani Rout',
+      role: 'Human Resources (HR)',
+      imagePath: 'assets/team/member_03.jpeg',
+    ),
+    TeamMember(
+      name: 'Alok Kumar Padhi',
+      role: 'DevOps Engineer',
+      imagePath: 'assets/team/member_04.jpeg',
+    ),
+    TeamMember(
+      name: 'Abhinash Kumar Singh',
+      role: 'Software Engineer',
+      imagePath: 'assets/team/member_05.jpeg',
+    ),
+    TeamMember(
+      name: 'Deepak Prasad',
+      role: 'Co-Founder & Chief Executive Officer (CEO)',
+      imagePath: 'assets/team/member_06.jpeg',
+    ),
+    TeamMember(
+      name: 'Rounak Singh',
+      role: 'Co-Founder & Head of Finance',
+      imagePath: 'assets/team/member_07.jpeg',
+    ),
+    TeamMember(
+      name: 'D Yogendra Patnaik',
+      role: 'Head of Operations',
+      imagePath: 'assets/team/member_08.jpeg',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -275,16 +330,134 @@ class TeamDetailsScreen extends StatelessWidget {
         foregroundColor: Colors.white,
       ),
       backgroundColor: Colors.grey.shade100,
-      body: const Center(
-        child: Text(
-          'Team Details Content Coming Soon',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF0D47A1)),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            const Text(
+              'Meet Our Members',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0D47A1),
+              ),
+            ),
+            const SizedBox(height: 20),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _members.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 14,
+                childAspectRatio: 0.70,
+              ),
+              itemBuilder: (context, index) {
+                final member = _members[index];
+                return _buildMemberCard(member);
+              },
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Built with Purpose',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF0D47A1),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildMemberCard(TeamMember member) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFF0D47A1).withAlpha(55),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D47A1).withAlpha(20),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: const Color(0xFF1565C0).withAlpha(90),
+                width: 2,
+              ),
+            ),
+            child: ClipOval(
+              child: Image.asset(
+                member.imagePath,
+                width: 88,
+                height: 88,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  color: Colors.blue.shade50,
+                  child: const Icon(
+                    Icons.person,
+                    size: 46,
+                    color: Color(0xFF0D47A1),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            member.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0D47A1),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            member.role,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.25,
+              color: Colors.grey.shade700,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
+// ==========================================
+// Remaining Destination Screens
+// ==========================================
 class ResearchBlogsScreen extends StatelessWidget {
   const ResearchBlogsScreen({super.key});
 
